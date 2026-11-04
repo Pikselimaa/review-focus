@@ -31,71 +31,65 @@ function config() {
     return vscode.workspace.getConfiguration("reviewFocus");
 }
 
+const CHANGE_KINDS = ["added", "modified", "deleted", "none"];
+const PRIORITY_KINDS = ["focus", "check", "skim", "unmapped", "none"];
+const PRIORITY_RULER = {
+    focus: "rgba(248,81,73,0.9)",
+    check: "rgba(210,153,34,0.9)",
+    skim: "rgba(175,184,193,0.7)",
+    unmapped: "rgba(139,148,158,0.9)",
+};
+
+/**
+ * Decoration types. Everything visual lives in the gutter, background or scrollbar, never
+ * on top of the text: one combined gutter icon per (change kind, priority) pair, because
+ * VS Code shows a single gutter icon per line.
+ */
 function makeDecorations() {
-    const media = (f) => vscode.Uri.file(path.join(context.extensionPath, "media", f));
     const showBg = config().get("lineBackground");
+    const gutter = {};
+    for (const change of CHANGE_KINDS) {
+        for (const priority of PRIORITY_KINDS) {
+            if (change === "none" && priority === "none") continue;
+            gutter[`${change}-${priority}`] = vscode.window.createTextEditorDecorationType({
+                gutterIconPath: vscode.Uri.file(path.join(context.extensionPath, "media", "gutter", `${change}-${priority}.svg`)),
+                gutterIconSize: "contain",
+                overviewRulerColor: PRIORITY_RULER[priority],
+                overviewRulerLane: PRIORITY_RULER[priority] ? vscode.OverviewRulerLane.Right : undefined,
+            });
+        }
+    }
     return {
-        added: vscode.window.createTextEditorDecorationType({
-            gutterIconPath: media("added.svg"),
-            gutterIconSize: "contain",
+        gutter,
+        addedLine: vscode.window.createTextEditorDecorationType({
             isWholeLine: true,
             backgroundColor: showBg ? "rgba(46,160,67,0.07)" : undefined,
             overviewRulerColor: new vscode.ThemeColor("editorOverviewRuler.addedForeground"),
             overviewRulerLane: vscode.OverviewRulerLane.Left,
         }),
-        modified: vscode.window.createTextEditorDecorationType({
-            gutterIconPath: media("modified.svg"),
-            gutterIconSize: "contain",
+        modifiedLine: vscode.window.createTextEditorDecorationType({
             isWholeLine: true,
             backgroundColor: showBg ? "rgba(31,111,235,0.07)" : undefined,
             overviewRulerColor: new vscode.ThemeColor("editorOverviewRuler.modifiedForeground"),
             overviewRulerLane: vscode.OverviewRulerLane.Left,
         }),
-        deleted: vscode.window.createTextEditorDecorationType({
-            gutterIconPath: media("deleted.svg"),
-            gutterIconSize: "contain",
+        deletedLine: vscode.window.createTextEditorDecorationType({
             overviewRulerColor: new vscode.ThemeColor("editorOverviewRuler.deletedForeground"),
             overviewRulerLane: vscode.OverviewRulerLane.Left,
         }),
-        focus: vscode.window.createTextEditorDecorationType({
+        focusArea: vscode.window.createTextEditorDecorationType({
             isWholeLine: true,
-            borderWidth: "0 0 0 3px",
-            borderStyle: "solid",
-            borderColor: "rgba(248,81,73,0.9)",
             backgroundColor: "rgba(248,81,73,0.06)",
-            overviewRulerColor: "rgba(248,81,73,0.9)",
-            overviewRulerLane: vscode.OverviewRulerLane.Right,
         }),
-        skim: vscode.window.createTextEditorDecorationType({
-            isWholeLine: true,
-            borderWidth: "0 0 0 3px",
-            borderStyle: "solid",
-            borderColor: "rgba(175,184,193,0.55)",
-            overviewRulerColor: "rgba(175,184,193,0.55)",
-            overviewRulerLane: vscode.OverviewRulerLane.Right,
-        }),
-        unmapped: vscode.window.createTextEditorDecorationType({
-            isWholeLine: true,
-            borderWidth: "0 0 0 3px",
-            borderStyle: "dashed",
-            borderColor: "rgba(139,148,158,0.9)",
-            overviewRulerColor: "rgba(139,148,158,0.9)",
-            overviewRulerLane: vscode.OverviewRulerLane.Right,
-        }),
-        check: vscode.window.createTextEditorDecorationType({
-            isWholeLine: true,
-            borderWidth: "0 0 0 3px",
-            borderStyle: "solid",
-            borderColor: "rgba(210,153,34,0.9)",
-            overviewRulerColor: "rgba(210,153,34,0.9)",
-            overviewRulerLane: vscode.OverviewRulerLane.Right,
-        }),
+        // No styling: only carries hover messages for check/skim/unmapped lines.
+        hover: vscode.window.createTextEditorDecorationType({}),
     };
 }
 
 function disposeDecorations() {
     if (!decorations) return;
-    Object.values(decorations).forEach((d) => d.dispose());
+    Object.values(decorations.gutter).forEach((d) => d.dispose());
+    Object.entries(decorations).forEach(([key, d]) => key !== "gutter" && d.dispose());
 }
 
 // ---------- state ----------
@@ -188,36 +182,98 @@ function toRanges(doc, ranges) {
         .map(([s, e]) => new vscode.Range(s, 0, e, 0));
 }
 
+/** Groups consecutive line numbers (1-based) into 0-based single-line-spanning ranges. */
+function linesToRanges(doc, lines) {
+    const sorted = [...lines].sort((x, y) => x - y);
+    const ranges = [];
+    for (const line of sorted) {
+        const last = ranges[ranges.length - 1];
+        if (last && line === last[1] + 1) last[1] = line;
+        else ranges.push([line, line]);
+    }
+    return toRanges(doc, ranges);
+}
+
+function hoverText(priority, area) {
+    if (priority === "unmapped") {
+        return new vscode.MarkdownString("**Not in the focus map.** This line changed, but no focus-map area covers it. Review it, or ask for the map to be updated.");
+    }
+    return new vscode.MarkdownString(
+        `**${PRIORITY_LABEL[priority]}**${area.title ? ` — ${area.title}` : ""} · _${PRIORITY_HINT[priority]}_\n\n${area.reason || ""}`,
+    );
+}
+
 function decorate(editor) {
     if (!decorations || !editor) return;
-    const rel = relPath(editor.document.uri);
+    const doc = editor.document;
+    const rel = relPath(doc.uri);
     const file = rel ? state.byPath.get(rel) : null;
     const m = file ? file.markers : { added: [], modified: [], deletedAt: [] };
-    editor.setDecorations(decorations.added, toRanges(editor.document, m.added));
-    editor.setDecorations(decorations.modified, toRanges(editor.document, m.modified));
-    editor.setDecorations(decorations.deleted, toRanges(editor.document, m.deletedAt.map((l) => [l, l])));
+    const lastLine = doc.lineCount;
 
-    const areas = rel && state.map ? state.map.areas.filter((a) => a.file === rel) : [];
-    const opts = (priority) =>
-        areas
-            .filter((a) => (a.priority || "check") === priority)
-            .map((a) => ({
-                range: toRanges(editor.document, [[a.start || 1, a.end || a.start || 1]])[0],
-                hoverMessage: new vscode.MarkdownString(
-                    `**${PRIORITY_LABEL[priority]}**${a.title ? ` — ${a.title}` : ""} · _${PRIORITY_HINT[priority]}_\n\n${a.reason || ""}`,
-                ),
-            }));
-    editor.setDecorations(decorations.focus, opts("focus"));
-    editor.setDecorations(decorations.check, opts("check"));
-    editor.setDecorations(decorations.skim, opts("skim"));
+    // Per-line change kind (added/modified win over a deletion marker on the same line).
+    const change = new Map();
+    m.deletedAt.forEach((l) => change.set(Math.min(Math.max(l, 1), lastLine), "deleted"));
+    for (const [kind, ranges] of [["added", m.added], ["modified", m.modified]]) {
+        for (const [s, e] of ranges) for (let l = s; l <= Math.min(e, lastLine); l++) change.set(l, kind);
+    }
 
+    // Per-line review priority: focus > check > skim, then "unmapped" for changed lines no area covers.
+    const order = { focus: 0, check: 1, skim: 2 };
+    const priority = new Map();
+    const areaOf = new Map();
+    const areas = rel && state.map && state.map.areas ? state.map.areas.filter((a) => a.file === rel) : [];
+    for (const a of areas) {
+        const p = order[a.priority] === undefined ? "check" : a.priority;
+        const start = Math.max(a.start || 1, 1);
+        const end = Math.min(a.end || a.start || lastLine, lastLine);
+        for (let l = start; l <= end; l++) {
+            if (!priority.has(l) || order[p] < order[priority.get(l)]) {
+                priority.set(l, p);
+                areaOf.set(l, a);
+            }
+        }
+    }
     const gap = rel ? state.unmapped.find((g) => g.path === rel) : null;
-    editor.setDecorations(decorations.unmapped, gap
-        ? toRanges(editor.document, gap.ranges).map((range) => ({
-            range,
-            hoverMessage: new vscode.MarkdownString("**Not in the focus map.** This line changed, but no focus-map area covers it. Review it, or ask for the map to be updated."),
-        }))
-        : []);
+    if (gap) {
+        for (const [s, e] of gap.ranges) for (let l = s; l <= Math.min(e, lastLine); l++) {
+            if (!priority.has(l)) priority.set(l, "unmapped");
+        }
+    }
+
+    // Combined gutter icons.
+    const byCombo = new Map();
+    const allLines = new Set([...change.keys(), ...priority.keys()]);
+    for (const l of allLines) {
+        const key = `${change.get(l) || "none"}-${priority.get(l) || "none"}`;
+        if (!byCombo.has(key)) byCombo.set(key, []);
+        byCombo.get(key).push(l);
+    }
+    for (const [key, type] of Object.entries(decorations.gutter)) {
+        editor.setDecorations(type, byCombo.has(key) ? linesToRanges(doc, byCombo.get(key)) : []);
+    }
+
+    // Backgrounds and scrollbar marks for change kinds.
+    const linesOf = (kind) => [...change.entries()].filter(([, k]) => k === kind).map(([l]) => l);
+    editor.setDecorations(decorations.addedLine, linesToRanges(doc, linesOf("added")));
+    editor.setDecorations(decorations.modifiedLine, linesToRanges(doc, linesOf("modified")));
+    editor.setDecorations(decorations.deletedLine, linesToRanges(doc, linesOf("deleted")));
+
+    // Focus tint + hovers: one range per area (or unmapped gap), so the hover explains the block.
+    const focusRanges = [];
+    const hovers = [];
+    for (const a of areas) {
+        const p = order[a.priority] === undefined ? "check" : a.priority;
+        const range = toRanges(doc, [[a.start || 1, a.end || a.start || 1]])[0];
+        const option = { range, hoverMessage: hoverText(p, a) };
+        if (p === "focus") focusRanges.push(option);
+        else hovers.push(option);
+    }
+    if (gap) {
+        for (const range of toRanges(doc, gap.ranges)) hovers.push({ range, hoverMessage: hoverText("unmapped") });
+    }
+    editor.setDecorations(decorations.focusArea, focusRanges);
+    editor.setDecorations(decorations.hover, hovers);
 }
 
 // ---------- tree ----------

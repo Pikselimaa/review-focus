@@ -22,7 +22,7 @@ const Uri = {
     file: (p) => ({ scheme: "file", fsPath: p, path: p }),
     from: (o) => o,
 };
-let decoCounter = 0;
+let plainCounter = 0;
 const fakeEditor = decorateFile && {
     document: {
         uri: Uri.file(path.join(repo, decorateFile)),
@@ -45,7 +45,7 @@ const vscode = {
     window: {
         activeTextEditor: fakeEditor,
         visibleTextEditors: fakeEditor ? [fakeEditor] : [],
-        createTextEditorDecorationType: (o) => ({ name: ["added", "modified", "deleted", "focus", "skim", "unmapped", "check"][decoCounter++ % 7], o, dispose() {} }),
+        createTextEditorDecorationType: (o) => ({ name: o.gutterIconPath ? require("path").basename(o.gutterIconPath.fsPath, ".svg") : ["addedLine", "modifiedLine", "deletedLine", "focusArea", "hover"][plainCounter++], o, dispose() {} }),
         createStatusBarItem: () => ({ show() {}, dispose() {} }),
         createTreeView: (id, o) => { treeProvider = o.treeDataProvider; return { dispose() {}, onDidChangeCheckboxState: (fn) => { checkboxHandler = fn; return { dispose() {} }; } }; },
         onDidChangeVisibleTextEditors: () => ({ dispose() {} }),
@@ -98,7 +98,7 @@ function dump(items, depth = 0) {
     const after = treeProvider.getChildren().find((n) => String(n.label).startsWith("Changed files"));
     console.log(`after:  ${after.label}; first checkbox ${after.children[0].checkboxState}`);
     if (fakeEditor) {
-        for (const [k, v] of Object.entries(decorationsSet)) {
+        for (const [k, v] of Object.entries(decorationsSet).filter(([, v]) => v.length)) {
             console.log(`decorations ${k}: ${v.map((r) => (r.range || r)).map((r) => `${r.start.line + 1}-${r.end.line + 1}`).join(", ")}`);
         }
     }

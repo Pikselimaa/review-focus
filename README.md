@@ -2,9 +2,9 @@
 
 Review agent-written changes faster:
 
-1. **Highlights every line changed vs a base branch**, right in the normal editor: green = added, blue = modified, red triangle = lines deleted below. Same comparison as a GitLab MR (working tree vs the merge base of `HEAD` and the base branch), including uncommitted and untracked files. Also marked in the scrollbar.
-2. **Shows a focus map** of where to spend review effort when a change is big (default: over 100 changed lines). Focus areas get a red left border, check areas an amber one, skim areas a light grey one; hover explains why.
-3. **Flags gaps in the map**: changed lines that no map area covers get a grey dashed border, and the panel lists them ("N changed lines not in the map"). A complete map has none.
+1. **Highlights every line changed vs a base branch**, right in the normal editor. Gutter, right bar: green = added, blue = modified, red triangle = lines deleted below. Same comparison as a GitLab MR (working tree vs the merge base of `HEAD` and the base branch), including uncommitted and untracked files. Also marked in the scrollbar.
+2. **Shows a focus map** of where to spend review effort when a change is big (default: over 100 changed lines). Gutter, left bar: red = focus (the lines also get a faint red background), amber = check, light grey = skim. Hover explains why. Nothing is drawn over the code text.
+3. **Flags gaps in the map**: changed lines that no map area covers get a dashed grey bar, and the panel lists them ("N changed lines not in the map"). A complete map has none.
 
 ## Where things are
 
@@ -54,5 +54,6 @@ The map lives inside the git directory, so it is never committed: `<git-dir>/rev
 ```
 node test/run.js <repo> <baseRef>          # git logic, unit + real repo
 node test/smoke.js <repo> <baseRef> [file] # extension against a fake vscode API
+node scripts/gen-icons.js                  # regenerate media/gutter/*.svg
 npx @vscode/vsce package                   # build .vsix
 ```
