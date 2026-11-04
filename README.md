@@ -3,7 +3,7 @@
 Review agent-written changes faster:
 
 1. **Highlights every line changed vs a base branch**, right in the normal editor: green = added, blue = modified, red triangle = lines deleted below. Same comparison as a GitLab MR (working tree vs the merge base of `HEAD` and the base branch), including uncommitted and untracked files. Also marked in the scrollbar.
-2. **Shows a focus map** of where to spend review effort when a change is big (default: over 100 changed lines). Focus areas get a red left border, check areas an amber one; hover explains why.
+2. **Shows a focus map** of where to spend review effort when a change is big (default: over 100 changed lines). Focus areas get a red left border, check areas an amber one, skim areas a light grey one; hover explains why.
 3. **Flags gaps in the map**: changed lines that no map area covers get a grey dashed border, and the panel lists them ("N changed lines not in the map"). A complete map has none.
 
 ## Where things are

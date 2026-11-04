@@ -45,7 +45,7 @@ const vscode = {
     window: {
         activeTextEditor: fakeEditor,
         visibleTextEditors: fakeEditor ? [fakeEditor] : [],
-        createTextEditorDecorationType: (o) => ({ name: ["added", "modified", "deleted", "focus", "unmapped", "check"][decoCounter++ % 6], o, dispose() {} }),
+        createTextEditorDecorationType: (o) => ({ name: ["added", "modified", "deleted", "focus", "skim", "unmapped", "check"][decoCounter++ % 7], o, dispose() {} }),
         createStatusBarItem: () => ({ show() {}, dispose() {} }),
         createTreeView: (id, o) => { treeProvider = o.treeDataProvider; return { dispose() {}, onDidChangeCheckboxState: (fn) => { checkboxHandler = fn; return { dispose() {} }; } }; },
         onDidChangeVisibleTextEditors: () => ({ dispose() {} }),

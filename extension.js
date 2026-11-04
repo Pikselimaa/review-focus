@@ -6,6 +6,11 @@ const gitlib = require("./lib/git");
 const BASE_SCHEME = "review-focus-base";
 const PRIORITY_ORDER = { focus: 0, check: 1, skim: 2 };
 const PRIORITY_LABEL = { focus: "🔴 Focus", check: "🟡 Check", skim: "⚪ Skim" };
+const PRIORITY_HINT = {
+    focus: "Read carefully.",
+    check: "Read once.",
+    skim: "Safe to skim or skip.",
+};
 
 let state = {
     info: null, // { root, gitDir, branch, head }
@@ -59,6 +64,14 @@ function makeDecorations() {
             borderColor: "rgba(248,81,73,0.9)",
             backgroundColor: "rgba(248,81,73,0.06)",
             overviewRulerColor: "rgba(248,81,73,0.9)",
+            overviewRulerLane: vscode.OverviewRulerLane.Right,
+        }),
+        skim: vscode.window.createTextEditorDecorationType({
+            isWholeLine: true,
+            borderWidth: "0 0 0 3px",
+            borderStyle: "solid",
+            borderColor: "rgba(175,184,193,0.55)",
+            overviewRulerColor: "rgba(175,184,193,0.55)",
             overviewRulerLane: vscode.OverviewRulerLane.Right,
         }),
         unmapped: vscode.window.createTextEditorDecorationType({
@@ -191,11 +204,12 @@ function decorate(editor) {
             .map((a) => ({
                 range: toRanges(editor.document, [[a.start || 1, a.end || a.start || 1]])[0],
                 hoverMessage: new vscode.MarkdownString(
-                    `**${PRIORITY_LABEL[priority]}**${a.title ? ` — ${a.title}` : ""}\n\n${a.reason || ""}`,
+                    `**${PRIORITY_LABEL[priority]}**${a.title ? ` — ${a.title}` : ""} · _${PRIORITY_HINT[priority]}_\n\n${a.reason || ""}`,
                 ),
             }));
     editor.setDecorations(decorations.focus, opts("focus"));
     editor.setDecorations(decorations.check, opts("check"));
+    editor.setDecorations(decorations.skim, opts("skim"));
 
     const gap = rel ? state.unmapped.find((g) => g.path === rel) : null;
     editor.setDecorations(decorations.unmapped, gap
