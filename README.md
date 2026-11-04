@@ -8,7 +8,7 @@ Review agent-written changes faster:
 
 ## Where things are
 
-- **Source Control → Review Focus** panel: base branch, totals, focus map, changed files (+/−, "reviewed" checkmarks, inline "Open Diff vs Base").
+- **Source Control → Review Focus** panel: base branch, totals, focus map, changed files (+/−, a "reviewed" checkbox per file, inline "Open Diff vs Base").
 - **Status bar**: `+844 −3 vs feat/backoffice-redesign-2026 · 🔴5`. Click to open the panel.
 - **Alt+F3 / Shift+Alt+F3**: next / previous change in the current file.
 - **Command palette**: `Review Focus: Choose Base Branch`, `Refresh`, `Open Diff vs Base for Current File`.

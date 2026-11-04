@@ -356,7 +356,10 @@ class TreeProvider {
         return new Item(path.basename(f.path), vscode.TreeItemCollapsibleState.None, {
             description: `${path.dirname(f.path) === "." ? "" : path.dirname(f.path) + " · "}${f.binary ? "binary" : `+${f.added} −${f.deleted}`}`,
             tooltip: `${f.path}\n+${f.added} −${f.deleted}${isDone ? "\nMarked reviewed" : ""}`,
-            iconPath: new vscode.ThemeIcon(isDone ? "pass-filled" : f.untracked ? "question" : "circle-large-outline"),
+            checkboxState: isDone
+                ? vscode.TreeItemCheckboxState.Checked
+                : vscode.TreeItemCheckboxState.Unchecked,
+            iconPath: f.untracked ? new vscode.ThemeIcon("question") : vscode.ThemeIcon.File,
             resourceUri: vscode.Uri.file(path.join(state.info.root, f.path)),
             contextValue: "reviewFocusFile",
             filePath: f.path,
@@ -411,14 +414,19 @@ async function openDiff(itemOrPath) {
     );
 }
 
+async function setReviewed(changes) {
+    const set = reviewedSet();
+    for (const [filePath, reviewed] of changes) {
+        if (reviewed) set.add(filePath);
+        else set.delete(filePath);
+    }
+    await context.workspaceState.update(`reviewFocus.reviewed:${baseKey()}`, [...set]);
+    treeProvider.refresh();
+}
+
 async function toggleReviewed(item) {
     if (!item || !item.filePath) return;
-    const key = `reviewFocus.reviewed:${baseKey()}`;
-    const set = reviewedSet();
-    if (set.has(item.filePath)) set.delete(item.filePath);
-    else set.add(item.filePath);
-    await context.workspaceState.update(key, [...set]);
-    treeProvider.refresh();
+    await setReviewed([[item.filePath, !reviewedSet().has(item.filePath)]]);
 }
 
 function jumpChange(direction) {
@@ -461,12 +469,27 @@ function activate(ctx) {
     decorations = makeDecorations();
     treeProvider = new TreeProvider();
 
+    // Checkbox state is ours alone: no parent/child propagation.
+    const treeView = vscode.window.createTreeView("reviewFocus.changes", {
+        treeDataProvider: treeProvider,
+        manageCheckboxStateManually: true,
+    });
+
     statusItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
     statusItem.command = "reviewFocus.changes.focus";
 
     ctx.subscriptions.push(
         statusItem,
-        vscode.window.registerTreeDataProvider("reviewFocus.changes", treeProvider),
+        treeView,
+        treeView.onDidChangeCheckboxState((event) =>
+            setReviewed(
+                event.items
+                    .filter(([item]) => item.filePath)
+                    .map(([item, checkboxState]) => [
+                        item.filePath,
+                        checkboxState === vscode.TreeItemCheckboxState.Checked,
+                    ]),
+            )),
         vscode.workspace.registerTextDocumentContentProvider(BASE_SCHEME, {
             provideTextDocumentContent: (uri) =>
                 gitlib.showAtCommit(state.info.root, uri.query, uri.path.replace(/^\//, "")),

@@ -7,6 +7,7 @@ const [repo, base, decorateFile] = process.argv.slice(2);
 const registered = {};
 const decorationsSet = {};
 let treeProvider;
+let checkboxHandler;
 const workspaceState = new Map();
 
 class EventEmitter {
@@ -33,9 +34,10 @@ const fakeEditor = decorateFile && {
 const vscode = {
     EventEmitter, TreeItem, Range, Uri,
     MarkdownString: class { constructor(v) { this.value = v; } },
-    ThemeIcon: class { constructor(id) { this.id = id; } },
+    ThemeIcon: Object.assign(class { constructor(id) { this.id = id; } }, { File: { id: "file" } }),
     ThemeColor: class { constructor(id) { this.id = id; } },
     TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
+    TreeItemCheckboxState: { Unchecked: 0, Checked: 1 },
     OverviewRulerLane: { Left: 1, Right: 4 },
     StatusBarAlignment: { Left: 1 },
     TextEditorRevealType: { AtTop: 3, InCenterIfOutsideViewport: 2 },
@@ -45,7 +47,7 @@ const vscode = {
         visibleTextEditors: fakeEditor ? [fakeEditor] : [],
         createTextEditorDecorationType: (o) => ({ name: ["added", "modified", "deleted", "focus", "unmapped", "check"][decoCounter++ % 6], o, dispose() {} }),
         createStatusBarItem: () => ({ show() {}, dispose() {} }),
-        registerTreeDataProvider: (id, p) => { treeProvider = p; return { dispose() {} }; },
+        createTreeView: (id, o) => { treeProvider = o.treeDataProvider; return { dispose() {}, onDidChangeCheckboxState: (fn) => { checkboxHandler = fn; return { dispose() {} }; } }; },
         onDidChangeVisibleTextEditors: () => ({ dispose() {} }),
         showWarningMessage: console.warn,
     },
@@ -88,6 +90,13 @@ function dump(items, depth = 0) {
     ext.activate(ctx);
     await registered["reviewFocus.refresh"]();
     dump(treeProvider.getChildren());
+    // Simulate ticking the first changed file's checkbox.
+    const filesNode = treeProvider.getChildren().find((n) => String(n.label).startsWith("Changed files"));
+    const first = filesNode.children[0];
+    console.log(`before: ${filesNode.label}; first checkbox ${first.checkboxState}`);
+    await checkboxHandler({ items: [[first, vscode.TreeItemCheckboxState.Checked]] });
+    const after = treeProvider.getChildren().find((n) => String(n.label).startsWith("Changed files"));
+    console.log(`after:  ${after.label}; first checkbox ${after.children[0].checkboxState}`);
     if (fakeEditor) {
         for (const [k, v] of Object.entries(decorationsSet)) {
             console.log(`decorations ${k}: ${v.map((r) => (r.range || r)).map((r) => `${r.start.line + 1}-${r.end.line + 1}`).join(", ")}`);
