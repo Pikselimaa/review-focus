@@ -43,7 +43,7 @@ const vscode = {
     window: {
         activeTextEditor: fakeEditor,
         visibleTextEditors: fakeEditor ? [fakeEditor] : [],
-        createTextEditorDecorationType: (o) => ({ name: ["added", "modified", "deleted", "focus", "check"][decoCounter++ % 5], o, dispose() {} }),
+        createTextEditorDecorationType: (o) => ({ name: ["added", "modified", "deleted", "focus", "unmapped", "check"][decoCounter++ % 6], o, dispose() {} }),
         createStatusBarItem: () => ({ show() {}, dispose() {} }),
         registerTreeDataProvider: (id, p) => { treeProvider = p; return { dispose() {} }; },
         onDidChangeVisibleTextEditors: () => ({ dispose() {} }),

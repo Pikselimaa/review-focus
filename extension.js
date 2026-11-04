@@ -13,6 +13,7 @@ let state = {
     result: null, // computeChanges() result
     byPath: new Map(),
     map: null,
+    unmapped: [], // [{ path, ranges, lines }] changed lines no map area covers
     error: null,
 };
 let context;
@@ -58,6 +59,14 @@ function makeDecorations() {
             borderColor: "rgba(248,81,73,0.9)",
             backgroundColor: "rgba(248,81,73,0.06)",
             overviewRulerColor: "rgba(248,81,73,0.9)",
+            overviewRulerLane: vscode.OverviewRulerLane.Right,
+        }),
+        unmapped: vscode.window.createTextEditorDecorationType({
+            isWholeLine: true,
+            borderWidth: "0 0 0 3px",
+            borderStyle: "dashed",
+            borderColor: "rgba(139,148,158,0.9)",
+            overviewRulerColor: "rgba(139,148,158,0.9)",
             overviewRulerLane: vscode.OverviewRulerLane.Right,
         }),
         check: vscode.window.createTextEditorDecorationType({
@@ -117,6 +126,9 @@ async function refresh() {
         });
         state.byPath = new Map(state.result.files.map((f) => [f.path, f]));
         state.map = gitlib.readMap(state.info.gitDir);
+        state.unmapped = state.map && !state.map.error
+            ? gitlib.unmappedChanges(state.result.files, state.map.areas)
+            : [];
         state.error = null;
     } catch (e) {
         state.error = e.message;
@@ -184,6 +196,14 @@ function decorate(editor) {
             }));
     editor.setDecorations(decorations.focus, opts("focus"));
     editor.setDecorations(decorations.check, opts("check"));
+
+    const gap = rel ? state.unmapped.find((g) => g.path === rel) : null;
+    editor.setDecorations(decorations.unmapped, gap
+        ? toRanges(editor.document, gap.ranges).map((range) => ({
+            range,
+            hoverMessage: new vscode.MarkdownString("**Not in the focus map.** This line changed, but no focus-map area covers it. Review it, or ask for the map to be updated."),
+        }))
+        : []);
 }
 
 // ---------- tree ----------
@@ -291,6 +311,19 @@ class TreeProvider {
             children.push(new Item("Map was made for an older commit; line numbers may have shifted", vscode.TreeItemCollapsibleState.None, {
                 iconPath: new vscode.ThemeIcon("warning"),
                 tooltip: `Map head ${state.map.head.slice(0, 9)}, current HEAD ${state.info.head.slice(0, 9)}`,
+            }));
+        }
+        const unmappedLines = state.unmapped.reduce((n, g) => n + g.lines, 0);
+        if (unmappedLines) {
+            children.push(new Item(`${unmappedLines} changed lines not in the map`, vscode.TreeItemCollapsibleState.Expanded, {
+                iconPath: new vscode.ThemeIcon("warning"),
+                tooltip: "These lines changed but no focus-map area covers them (grey dashed border in the editor).",
+                children: state.unmapped.flatMap((g) => g.ranges.map(([s, e]) =>
+                    new Item(path.basename(g.path), vscode.TreeItemCollapsibleState.None, {
+                        description: `${g.path}:${s}${e !== s ? `–${e}` : ""}`,
+                        iconPath: new vscode.ThemeIcon("circle-outline"),
+                        command: { command: "reviewFocus.openFile", title: "Open", arguments: [g.path, s] },
+                    }))),
             }));
         }
         if (state.map.summary) {
@@ -416,7 +449,7 @@ function updateStatus() {
     }
     const t = trackedTotals();
     const focusCount = state.map && state.map.areas ? state.map.areas.filter((a) => a.priority === "focus").length : 0;
-    statusItem.text = `$(git-compare) +${t.added} −${t.deleted} vs ${state.base.replace(/^origin\//, "")}${focusCount ? ` · 🔴${focusCount}` : ""}${mapIsStale() ? " ⚠" : ""}`;
+    statusItem.text = `$(git-compare) +${t.added} −${t.deleted} vs ${state.base.replace(/^origin\//, "")}${focusCount ? ` · 🔴${focusCount}` : ""}${state.unmapped.length ? ` · ⚠ ${state.unmapped.reduce((n, g) => n + g.lines, 0)} unmapped` : ""}${mapIsStale() ? " ⚠" : ""}`;
     statusItem.tooltip = "Review Focus: changes vs the base branch. Click to open the panel.";
     statusItem.show();
 }
