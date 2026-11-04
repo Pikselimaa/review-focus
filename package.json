@@ -1,0 +1,81 @@
+{
+    "name": "review-focus",
+    "displayName": "Review Focus",
+    "description": "Highlights lines changed vs a base branch (like an MR diff) and shows an agent-written focus map of where to spend review effort.",
+    "version": "0.1.0",
+    "publisher": "villevettenranta",
+    "license": "MIT",
+    "engines": {
+        "vscode": "^1.90.0"
+    },
+    "categories": [
+        "SCM Providers",
+        "Other"
+    ],
+    "activationEvents": [
+        "onStartupFinished"
+    ],
+    "main": "./extension.js",
+    "contributes": {
+        "views": {
+            "scm": [
+                {
+                    "id": "reviewFocus.changes",
+                    "name": "Review Focus"
+                }
+            ]
+        },
+        "commands": [
+            { "command": "reviewFocus.refresh", "title": "Refresh", "category": "Review Focus", "icon": "$(refresh)" },
+            { "command": "reviewFocus.chooseBase", "title": "Choose Base Branch", "category": "Review Focus", "icon": "$(git-branch)" },
+            { "command": "reviewFocus.openDiff", "title": "Open Diff vs Base", "category": "Review Focus", "icon": "$(diff)" },
+            { "command": "reviewFocus.openDiffActive", "title": "Open Diff vs Base for Current File", "category": "Review Focus" },
+            { "command": "reviewFocus.toggleReviewed", "title": "Toggle Reviewed", "category": "Review Focus", "icon": "$(check)" },
+            { "command": "reviewFocus.nextChange", "title": "Next Change vs Base", "category": "Review Focus" },
+            { "command": "reviewFocus.previousChange", "title": "Previous Change vs Base", "category": "Review Focus" }
+        ],
+        "menus": {
+            "view/title": [
+                { "command": "reviewFocus.chooseBase", "when": "view == reviewFocus.changes", "group": "navigation@1" },
+                { "command": "reviewFocus.refresh", "when": "view == reviewFocus.changes", "group": "navigation@2" }
+            ],
+            "view/item/context": [
+                { "command": "reviewFocus.openDiff", "when": "view == reviewFocus.changes && viewItem == reviewFocusFile", "group": "inline@1" },
+                { "command": "reviewFocus.toggleReviewed", "when": "view == reviewFocus.changes && viewItem == reviewFocusFile", "group": "inline@2" }
+            ],
+            "commandPalette": [
+                { "command": "reviewFocus.openDiff", "when": "false" },
+                { "command": "reviewFocus.toggleReviewed", "when": "false" }
+            ]
+        },
+        "keybindings": [
+            { "command": "reviewFocus.nextChange", "key": "alt+f3", "when": "editorTextFocus" },
+            { "command": "reviewFocus.previousChange", "key": "shift+alt+f3", "when": "editorTextFocus" }
+        ],
+        "configuration": {
+            "title": "Review Focus",
+            "properties": {
+                "reviewFocus.defaultBase": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Base branch to compare against when none has been chosen for the current branch (e.g. origin/master). Empty = origin/HEAD, then origin/master."
+                },
+                "reviewFocus.includeUntracked": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Show untracked files (listed separately, not counted in the totals)."
+                },
+                "reviewFocus.lineBackground": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Tint the background of changed lines in addition to the gutter marker."
+                },
+                "reviewFocus.mapLineThreshold": {
+                    "type": "number",
+                    "default": 100,
+                    "description": "Changes larger than this (added + deleted lines) should come with a focus map."
+                }
+            }
+        }
+    }
+}
