@@ -5,6 +5,14 @@
     "version": "0.3.0",
     "publisher": "villevettenranta",
     "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/VesiHiisinen/review-focus.git"
+    },
+    "bugs": {
+        "url": "https://github.com/VesiHiisinen/review-focus/issues"
+    },
+    "homepage": "https://github.com/VesiHiisinen/review-focus#readme",
     "engines": {
         "vscode": "^1.90.0"
     },

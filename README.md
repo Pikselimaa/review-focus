@@ -2,6 +2,8 @@
 
 Review agent-written changes faster:
 
+> **Beta.** Questions, bugs and ideas: [open an issue](https://github.com/VesiHiisinen/review-focus/issues).
+
 1. **Highlights every line changed vs a base branch**, right in the normal editor. Gutter, right bar: green = added, blue = modified, red triangle = lines deleted below. Same comparison as a GitLab MR (working tree vs the merge base of `HEAD` and the base branch), including uncommitted and untracked files. Also marked in the scrollbar.
 2. **Shows a focus map** of where to spend review effort when a change is big (default: over 100 changed lines). Gutter, left bar: red = focus (the lines also get a faint red background), amber = check, light grey = skim. Hover explains why. Nothing is drawn over the code text.
 3. **Flags gaps in the map**: changed lines that no map area covers get a dashed grey bar, and the panel lists them ("N changed lines not in the map"). A complete map has none.
@@ -9,7 +11,7 @@ Review agent-written changes faster:
 ## Where things are
 
 - **Source Control → Review Focus** panel: base branch, totals, focus map, changed files (+/−, a "reviewed" checkbox per file, inline "Open Diff vs Base").
-- **Status bar**: `+844 −3 vs feat/backoffice-redesign-2026 · 🔴5`. Click to open the panel.
+- **Status bar**: `+844 −3 vs feat/new-checkout · 🔴5`. Click to open the panel.
 - **Alt+F3 / Shift+Alt+F3**: next / previous change in the current file.
 - **Command palette**: `Review Focus: Choose Base Branch`, `Refresh`, `Open Diff vs Base for Current File`.
 
@@ -23,7 +25,7 @@ The map lives inside the git directory, so it is never committed: `<git-dir>/rev
 
 ```json
 {
-  "base": "origin/feat/backoffice-redesign-2026",
+  "base": "origin/feat/new-checkout",
   "head": "<full commit sha the map was written for>",
   "createdAt": "2026-11-04",
   "summary": "One or two sentences: how much needs real attention and what can be skimmed.",
