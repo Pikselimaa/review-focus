@@ -63,4 +63,4 @@ npx @vscode/vsce package                   # build .vsix
 ## Install
 
 <!-- Marketplace listing goes live on first publish; link 404s until then. -->
-Install from the VS Code Marketplace: <https://marketplace.visualstudio.com/items?itemName=villevettenranta.review-focus>
+Install from the VS Code Marketplace: <https://marketplace.visualstudio.com/items?itemName=pikselimaa.review-focus>

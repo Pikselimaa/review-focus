@@ -3,7 +3,7 @@
   "displayName": "Review Focus",
   "description": "Highlights lines changed vs a base branch (like an MR diff) and shows an agent-written focus map of where to spend review effort.",
   "version": "0.3.0",
-  "publisher": "villevettenranta",
+  "publisher": "pikselimaa",
   "license": "MIT",
   "repository": {
     "type": "git",
